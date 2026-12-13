@@ -65,7 +65,6 @@ img { max-width: 100%; }
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   scroll-margin-top: 24px;
 }
-.card--open { grid-column: 1 / -1; }
 
 .card__button {
   display: flex; flex-direction: column; width: 100%; padding: 0; margin: 0; border: 0;
@@ -83,12 +82,14 @@ img { max-width: 100%; }
 
 .cover--phone { display: flex; align-items: flex-end; gap: 20px; }
 .phone { height: 320px; aspect-ratio: 390 / 844; background: #050506; border-radius: 30px; padding: 7px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5); }
-.phone img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 23px; }
+.phone img { width: 100%; height: 100%; display: block; border-radius: 23px; }
 .watch { width: 132px; height: 132px; border-radius: 50%; background: #050506; padding: 8px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5); }
 .watch img { width: 100%; height: 100%; display: block; border-radius: 50%; }
 
-.cover--screen { width: 100%; max-width: 640px; background: #050506; border-radius: 12px; padding: 8px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45); }
-.cover--screen img { width: 100%; aspect-ratio: 16 / 10.4; object-fit: cover; object-position: top left; display: block; border-radius: 6px; }
+.card__media { --cover-h: 320px; }
+.cover--screen { max-width: 100%; background: #050506; border-radius: 12px; padding: 8px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45); margin-bottom: 20px; }
+/* Shown whole, never cropped: the image shrinks to fit the card. */
+.cover--screen img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(var(--cover-h) - 36px); border-radius: 6px; }
 
 .cover--placeholder {
   width: 100%; max-width: 640px; aspect-ratio: 16 / 10; border-radius: 12px; border: 1px dashed rgba(255, 255, 255, 0.35);
@@ -102,21 +103,7 @@ img { max-width: 100%; }
   display: inline-flex; flex-shrink: 0; width: 44px; height: 44px; align-items: center; justify-content: center;
   border-radius: 50%; background: rgba(255, 255, 255, 0.1); transition: transform 0.3s var(--ease), background 0.2s;
 }
-.card__button:hover .card__chevron { background: rgba(255, 255, 255, 0.18); }
-.card--open .card__chevron { transform: rotate(180deg); }
-
-.card__details {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 36px;
-  padding: 28px 28px 32px; border-top: 1px solid rgba(255, 255, 255, 0.12);
-  animation: reveal 0.35s var(--ease) both;
-}
-@keyframes reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-
-.card__text { display: flex; flex-direction: column; gap: 24px; align-items: flex-start; }
-.card__text p { margin: 0; font-size: 19px; line-height: 1.55; color: rgba(255, 255, 255, 0.88); max-width: 60ch; }
-.card__text dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; font-size: 15px; }
-.card__text dt { color: rgba(255, 255, 255, 0.62); }
-.card__text dd { margin: 0; }
+.card__button:hover .card__chevron { background: rgba(255, 255, 255, 0.18); transform: translateX(2px); }
 
 .card__action {
   display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 28px; border-radius: 28px;
@@ -125,12 +112,107 @@ img { max-width: 100%; }
 }
 .card__action:hover { transform: translateY(-2px); filter: brightness(1.08); }
 
-.card__gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-content: start; }
-.shot { display: block; width: 100%; }
-.shot--screen { grid-column: 1 / -1; border-radius: 10px; }
+/* Project modal */
+html.modal-open { overflow: hidden; }
 
-.shot--phone { grid-column: span 2; aspect-ratio: 390 / 844; object-fit: cover; border-radius: 16px; }
-.shot--watch { aspect-ratio: 1; margin-top: 6px; border-radius: 50%; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.08); }
+.modal {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: hidden;
+}
+.modal::backdrop { background: transparent; }
+.modal__scrim { position: absolute; inset: 0; background: rgba(5, 6, 8, 0.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+/* The gap around the panel is part of the tap-to-close area. */
+.modal__frame {
+  --gap-x: 40px; --gap-y: 48px;
+  position: relative; height: 100%; display: flex; align-items: center; justify-content: center;
+  padding: var(--gap-y) var(--gap-x); pointer-events: none;
+}
+.modal__panel {
+  position: relative; width: 100%; max-width: 1120px; max-height: 100%; display: flex; pointer-events: auto;
+  background: var(--bg); color: #f7f6f2; border-radius: 24px; overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 40px 120px rgba(0, 0, 0, 0.6);
+  will-change: clip-path;
+}
+.modal__scroll { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; container-type: inline-size; }
+.modal__content { padding: 28px 0 36px; }
+
+.modal__close {
+  position: absolute; top: 14px; right: 14px; z-index: 2; width: 48px; height: 48px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(255, 255, 255, 0.92); color: #0b0b0d; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s var(--ease), background 0.2s;
+}
+.modal__close:hover { background: #fff; transform: scale(1.06); }
+
+.modal__head { padding: 0 96px 22px 32px; }
+.modal__name { margin: 2px 0 0; font-size: clamp(28px, 4vw, 40px); font-weight: 500; letter-spacing: -0.015em; line-height: 1.15; }
+
+/* Carousel: every image scales to fit the stage and is never cropped. */
+.carousel {
+  --pad: 32px;
+  --stage-h: min(56dvh, calc((100cqw - 2 * var(--pad)) / var(--ratio)), 640px);
+  background: radial-gradient(120% 90% at 50% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+}
+.carousel--phone { --stage-h: min(56dvh, 600px); }
+.carousel__track {
+  position: relative; display: flex; gap: 20px; padding: 8px var(--pad) 12px; overflow-x: auto;
+  scroll-snap-type: x mandatory; scroll-padding-inline: var(--pad); overscroll-behavior-x: contain;
+  scrollbar-width: none; scroll-behavior: smooth;
+}
+.carousel__track::-webkit-scrollbar { display: none; }
+.carousel__track:focus-visible { outline: 3px solid #fff; outline-offset: -3px; border-radius: 12px; }
+/* Center the slides when they all fit. */
+.carousel__track > .slide:first-child { margin-left: auto; }
+.carousel__track > .slide:last-child { margin-right: auto; }
+
+.slide { flex: 0 0 auto; margin: 0; height: var(--stage-h); display: flex; align-items: center; scroll-snap-align: center; }
+.slide img { display: block; user-select: none; -webkit-user-drag: none; }
+.slide--screen img {
+  width: auto; height: auto; max-height: var(--stage-h); max-width: calc(100cqw - 2 * var(--pad));
+  border-radius: 10px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+.slide--phone { background: #050506; padding: 6px; border-radius: 30px; height: auto; align-self: center; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+.slide--phone img { height: calc(var(--stage-h) - 12px); width: auto; max-width: calc(100cqw - 2 * var(--pad) - 12px); border-radius: 24px; }
+
+.carousel__controls { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 10px 0 0; }
+.carousel__controls button {
+  width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.12); color: #fff; transition: background 0.2s, opacity 0.2s;
+}
+.carousel__controls button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+.carousel__controls button:disabled { opacity: 0.35; cursor: default; }
+.carousel__count { min-width: 56px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.75); }
+
+.modal__body {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px 48px;
+  padding: 28px 32px 0; margin-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.modal__text { display: flex; flex-direction: column; gap: 24px; align-items: flex-start; }
+.modal__text p { margin: 0; font-size: 19px; line-height: 1.55; color: rgba(255, 255, 255, 0.88); max-width: 60ch; }
+.modal__facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; font-size: 15px; align-content: start; }
+.modal__facts dt { color: rgba(255, 255, 255, 0.62); }
+.modal__facts dd { margin: 0; }
+
+@media (max-width: 760px) {
+  .modal__body { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .modal__frame { --gap-x: 12px; --gap-y: 44px; }
+  .modal__panel { border-radius: 20px; }
+  .modal__content { padding: 20px 0 28px; }
+  .modal__close { top: 10px; right: 10px; }
+  .modal__head { padding: 0 72px 16px 20px; }
+  .carousel { --pad: 20px; }
+  .carousel--phone { --stage-h: min(58dvh, 520px); }
+  .carousel__track { gap: 14px; }
+  .slide--phone { border-radius: 26px; padding: 5px; }
+  .slide--phone img { height: calc(var(--stage-h) - 10px); border-radius: 21px; }
+  .modal__body { padding: 22px 20px 0; }
+  .modal__text p { font-size: 17px; }
+}
 
 /* Earlier experiments */
 .experiments { padding-top: 56px; }
@@ -155,13 +237,12 @@ img { max-width: 100%; }
   .page { padding: 0 16px 64px; }
   .hero { padding: 40px 0 40px; }
   .hero__tagline { margin-top: 32px; }
-  .card__media { height: 300px; padding: 28px 16px 0; }
+  .card__media { height: 300px; padding: 28px 16px 0; --cover-h: 250px; }
   .phone { height: 250px; border-radius: 24px; padding: 6px; }
   .phone img { border-radius: 18px; }
   .watch { width: 104px; height: 104px; padding: 6px; }
   .card__head { padding: 18px 20px 22px; }
   .card__name { font-size: 26px; }
-  .card__details { padding: 24px 20px 28px; }
   .filter { display: flex; }
   .filter button { flex: 1; padding: 0 12px; }
 }
@@ -169,6 +250,6 @@ img { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .cover, .card__chevron, .card__action { transition: none; }
-  .card__details { animation: none; }
+  .carousel__track { scroll-behavior: auto; }
   .card__button:hover .cover { transform: none; }
 }

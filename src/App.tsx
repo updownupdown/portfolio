@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { experiments, projects } from "./projects";
 import type { Kind, Project } from "./projects";
+import { ProjectModal } from "./ProjectModal";
+import { ExternalIcon } from "./icons";
 
 type Filter = "all" | Kind;
 
@@ -22,20 +24,31 @@ export function App() {
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string | null>(idFromHash);
 
+  // The open project lives in the URL hash, so links work and Back closes the modal.
   useEffect(() => {
-    const onHash = () => setOpen(idFromHash());
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    const sync = () => setOpen(idFromHash());
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+    };
   }, []);
 
-  const toggle = (id: string) => {
-    const next = open === id ? null : id;
-    setOpen(next);
-    history.replaceState(null, "", next ? `#${next}` : window.location.pathname);
+  const openProject = (id: string) => {
+    history.pushState({ modal: true }, "", `#${id}`);
+    setOpen(id);
+  };
+
+  const closeProject = () => {
+    if (history.state?.modal) history.back();
+    else history.replaceState(null, "", window.location.pathname + window.location.search);
+    setOpen(null);
   };
 
   const visible = projects.filter((p) => filter === "all" || p.kind === filter);
   const count = (f: Filter) => projects.filter((p) => f === "all" || p.kind === f).length;
+  const current = projects.find((p) => p.id === open) ?? null;
 
   return (
     <div className="page">
@@ -56,15 +69,7 @@ export function App() {
       <main>
         <div className="filter" role="group" aria-label="Filter projects">
           {filters.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={filter === f.id}
-              onClick={() => {
-                setFilter(f.id);
-                if (open && !projects.find((p) => p.id === open && (f.id === "all" || p.kind === f.id))) setOpen(null);
-              }}
-            >
+            <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
               {f.label} <span className="filter__count">{count(f.id)}</span>
             </button>
           ))}
@@ -72,7 +77,7 @@ export function App() {
 
         <section className="grid" aria-label="Projects">
           {visible.map((p) => (
-            <ProjectCard key={p.id} project={p} open={open === p.id} onToggle={() => toggle(p.id)} />
+            <ProjectCard key={p.id} project={p} onOpen={() => openProject(p.id)} />
           ))}
         </section>
 
@@ -107,22 +112,17 @@ export function App() {
           <a href="mailto:jamescarmichael519@gmail.com">jamescarmichael519@gmail.com</a>
         </div>
       </footer>
+
+      {current && <ProjectModal key={current.id} project={current} onClose={closeProject} />}
     </div>
   );
 }
 
-function ProjectCard({ project: p, open, onToggle }: { project: Project; open: boolean; onToggle: () => void }) {
-  const ref = useRef<HTMLElement>(null);
+function ProjectCard({ project: p, onOpen }: { project: Project; onOpen: () => void }) {
   const style = { "--bg": p.bg, "--accent": p.accent } as CSSProperties;
-  const detailsId = `${p.id}-details`;
-
-  useEffect(() => {
-    if (open) ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [open]);
-
   return (
-    <article ref={ref} id={p.id} className={`card${open ? " card--open" : ""}`} style={style}>
-      <button type="button" className="card__button" aria-expanded={open} aria-controls={detailsId} onClick={onToggle}>
+    <article id={p.id} className="card" style={style}>
+      <button type="button" className="card__button" aria-haspopup="dialog" onClick={onOpen}>
         <div className="card__media">
           <Cover project={p} />
         </div>
@@ -133,64 +133,27 @@ function ProjectCard({ project: p, open, onToggle }: { project: Project; open: b
           </div>
           <span className="card__chevron" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 9l6 6 6-6" />
+              <path d="M9 6l6 6-6 6" />
             </svg>
           </span>
         </div>
       </button>
-
-      {open && (
-        <div className="card__details" id={detailsId}>
-          <div className="card__text">
-            <p>{p.description}</p>
-            <dl>
-              {p.role && (<><dt>Role</dt><dd>{p.role}</dd></>)}
-              {p.platforms && (<><dt>Platforms</dt><dd>{p.platforms}</dd></>)}
-              {p.stack && (<><dt>Built with</dt><dd>{p.stack}</dd></>)}
-            </dl>
-            {p.link && (
-              <a className="card__action" href={p.link.url} target="_blank" rel="noopener">
-                {p.link.label === "Play" && (
-                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor" /></svg>
-                )}
-                {p.link.label}
-                <ExternalIcon />
-              </a>
-            )}
-          </div>
-          {p.gallery.length > 0 && (
-            <div className="card__gallery">
-              {p.gallery.map((g) => (
-                <img key={g.src} src={g.src} alt={g.alt} loading="lazy" className={`shot shot--${g.frame ?? "screen"}`} />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
     </article>
   );
 }
 
 function Cover({ project: p }: { project: Project }) {
   const c = p.cover;
-  if (c.type === "phone") {
+  if (c.frame === "phone") {
     return (
       <div className="cover cover--phone">
-        <div className="phone"><img src={c.src} alt={c.alt} /></div>
-        {c.watch && <div className="watch"><img src={c.watch.src} alt={c.watch.alt} /></div>}
+        <div className="phone"><img src={c.src} alt={c.alt} width={c.w} height={c.h} /></div>
       </div>
     );
   }
-  if (c.type === "screen") {
-    return <div className="cover cover--screen"><img src={c.src} alt={c.alt} /></div>;
-  }
-  return <div className="cover cover--placeholder">{c.label}</div>;
-}
-
-function ExternalIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <path d="M7 17L17 7M9 7h8v8" />
-    </svg>
+    <div className="cover cover--screen">
+      <img src={c.src} alt={c.alt} width={c.w} height={c.h} />
+    </div>
   );
 }
